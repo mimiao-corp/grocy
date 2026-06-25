@@ -4,6 +4,35 @@
 
 @section('title', $__t('Locations'))
 
+@push('pageStyles')
+<style>
+	.locations-tree, .locations-tree-children {
+		list-style-type: none;
+		padding-left: 0;
+	}
+	.locations-tree-children {
+		padding-left: 2rem;
+	}
+	.locations-tree-node-row {
+		display: flex;
+		align-items: center;
+		gap: 0.4rem;
+		padding: 0.25rem 0;
+	}
+	.locations-tree-toggle, .locations-tree-toggle-placeholder {
+		display: inline-block;
+		width: 1.2rem;
+		text-align: center;
+	}
+	.locations-tree-node-name {
+		font-weight: 500;
+	}
+	.locations-tree-node-description {
+		font-size: 0.85rem;
+	}
+</style>
+@endpush
+
 @section('content')
 <div class="row">
 	<div class="col">
@@ -33,6 +62,21 @@
 					href="{{ $U('/userfields?entity=locations') }}">
 					{{ $__t('Configure userfields') }}
 				</a>
+				<div class="btn-group m-1 mt-md-0 mb-md-0 float-right"
+					role="group">
+					<button id="locations-view-table-button"
+						type="button"
+						class="btn btn-outline-secondary active">
+						<i class="fa-solid fa-table"></i>
+						{{ $__t('Table view') }}
+					</button>
+					<button id="locations-view-tree-button"
+						type="button"
+						class="btn btn-outline-secondary">
+						<i class="fa-solid fa-sitemap"></i>
+						{{ $__t('Tree view') }}
+					</button>
+				</div>
 			</div>
 		</div>
 	</div>
@@ -76,7 +120,8 @@
 	</div>
 </div>
 
-<div class="row">
+<div class="row"
+	id="locations-table-view">
 	<div class="col">
 		<table id="locations-table"
 			class="table table-sm table-striped nowrap w-100">
@@ -90,6 +135,7 @@
 					</th>
 					<th>{{ $__t('Name') }}</th>
 					<th>{{ $__t('Description') }}</th>
+					<th>{{ $__t('Parent location') }}</th>
 
 					@include('components.userfields_thead', array(
 					'userfields' => $userfields
@@ -122,6 +168,10 @@
 					<td>
 						{{ $location->description }}
 					</td>
+					<td>
+						@php $parentLocation = !empty($location->parent_location_id) ? FindObjectInArrayByPropertyValue($locations, 'id', $location->parent_location_id) : null; @endphp
+						@if($parentLocation){{ $parentLocation->name }}@endif
+					</td>
 
 					@include('components.userfields_tbody', array(
 					'userfields' => $userfields,
@@ -132,6 +182,18 @@
 				@endforeach
 			</tbody>
 		</table>
+	</div>
+</div>
+
+<div class="row d-none"
+	id="locations-tree-view">
+	<div class="col">
+		<ul class="locations-tree">
+			@include('components.locationstreelist', array(
+			'locations' => $locations,
+			'parentId' => null
+			))
+		</ul>
 	</div>
 </div>
 @stop

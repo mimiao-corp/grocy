@@ -78,3 +78,40 @@ if (GetUriParam('include_disabled'))
 {
 	$("#show-disabled").prop('checked', true);
 }
+
+$("#locations-view-table-button").on('click', function()
+{
+	$("#locations-view-table-button").addClass('active');
+	$("#locations-view-tree-button").removeClass('active');
+	$("#locations-table-view").removeClass('d-none');
+	$("#locations-tree-view").addClass('d-none');
+});
+
+$("#locations-view-tree-button").on('click', function()
+{
+	$("#locations-view-tree-button").addClass('active');
+	$("#locations-view-table-button").removeClass('active');
+	$("#locations-tree-view").removeClass('d-none');
+	$("#locations-table-view").addClass('d-none');
+});
+
+$(document).on('click', '.locations-tree-toggle', function(e)
+{
+	e.preventDefault();
+
+	var icon = $(this).find('i');
+	var childList = $(this).closest('.locations-tree-node').children('.locations-tree-children');
+
+	childList.toggleClass('d-none');
+
+	if (childList.hasClass('d-none'))
+	{
+		icon.removeClass('fa-chevron-down').addClass('fa-chevron-right');
+		$(this).attr('title', __t('Expand'));
+	}
+	else
+	{
+		icon.removeClass('fa-chevron-right').addClass('fa-chevron-down');
+		$(this).attr('title', __t('Collapse'));
+	}
+});

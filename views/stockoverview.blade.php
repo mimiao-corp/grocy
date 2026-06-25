@@ -112,7 +112,7 @@
 				id="location-filter">
 				<option value="all">{{ $__t('All') }}</option>
 				@foreach($locations as $location)
-				<option value="{{ $location->name }}">{{ $location->name }}</option>
+				<option value="{{ $location->name }}">{{ $location->location_hierarchy_display_name }}</option>
 				@endforeach
 			</select>
 		</div>

@@ -11,12 +11,13 @@
 @php if(!isset($isRequired)) { $isRequired = true; } @endphp
 @php if(empty($hint)) { $hint = ''; } @endphp
 @php if(empty($nextInputSelector)) { $nextInputSelector = ''; } @endphp
+@php if(!isset($label)) { $label = 'Location'; } @endphp
 
 <div class="form-group"
 	data-next-input-selector="{{ $nextInputSelector }}"
 	data-prefill-by-name="{{ $prefillByName }}"
 	data-prefill-by-id="{{ $prefillById }}">
-	<label for="location_id">{{ $__t('Location') }}
+	<label for="location_id">{{ $__t($label) }}
 		@if(!empty($hint))
 		<i class="fa-solid fa-question-circle text-muted"
 			data-toggle="tooltip"
@@ -32,7 +33,7 @@
 		@endif>
 		<option value=""></option>
 		@foreach($locations as $location)
-		<option value="{{ $location->id }}">{{ $location->name }}</option>
+		<option value="{{ $location->id }}">{{ $location->location_hierarchy_display_name }}</option>
 		@endforeach
 	</select>
 	<div class="invalid-feedback">{{ $__t('You have to select a location') }}</div>
