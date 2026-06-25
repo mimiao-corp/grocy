@@ -13,6 +13,48 @@ function FindObjectInArrayByPropertyValue($array, $propertyName, $propertyValue)
 	return null;
 }
 
+function SortLocationsHierarchically($locations)
+{
+	$locationsArray = is_array($locations) ? $locations : iterator_to_array($locations);
+
+	$byParent = [];
+	foreach ($locationsArray as $location)
+	{
+		$byParent[$location->parent_location_id ?? 0][] = $location;
+	}
+
+	$sorted = [];
+	$appendChildren = function($parentId, $depth) use (&$appendChildren, &$byParent, &$sorted)
+	{
+		if ($depth > 1000 || !isset($byParent[$parentId]))
+		{
+			return;
+		}
+
+		foreach ($byParent[$parentId] as $location)
+		{
+			$location->location_hierarchy_display_name = ($depth > 0 ? str_repeat('—', $depth) . ' ' : '') . $location->name;
+			$sorted[] = $location;
+			$appendChildren($location->id, $depth + 1);
+		}
+	};
+	$appendChildren(0, 0);
+
+	// Orphans (parent_location_id pointing at a deleted/missing row) - append at root
+	// level so they never silently disappear from a picker
+	$sortedIds = array_column($sorted, 'id');
+	foreach ($locationsArray as $location)
+	{
+		if (!in_array($location->id, $sortedIds))
+		{
+			$location->location_hierarchy_display_name = $location->name;
+			$sorted[] = $location;
+		}
+	}
+
+	return $sorted;
+}
+
 function FindAllObjectsInArrayByPropertyValue($array, $propertyName, $propertyValue, $operator = '==')
 {
 	$returnArray = [];

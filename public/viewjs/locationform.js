@@ -13,6 +13,11 @@
 	}
 
 	var jsonData = $('#location-form').serializeJSON();
+
+	var parentLocationId = jsonData.location_id;
+	delete jsonData.location_id;
+	jsonData.parent_location_id = (parentLocationId === '' ? null : parentLocationId);
+
 	Grocy.FrontendHelpers.BeginUiBusy("location-form");
 
 	if (Grocy.EditMode === 'create')

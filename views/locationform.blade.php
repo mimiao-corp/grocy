@@ -62,6 +62,14 @@
 					name="description">@if($mode == 'edit'){{ $location->description }}@endif</textarea>
 			</div>
 
+			@php $prefillById = ($mode == 'edit' && !empty($location->parent_location_id)) ? $location->parent_location_id : ''; @endphp
+			@include('components.locationpicker', array(
+			'locations' => $locations,
+			'prefillById' => $prefillById,
+			'isRequired' => false,
+			'label' => 'Parent location'
+			))
+
 			@if(GROCY_FEATURE_FLAG_STOCK_PRODUCT_FREEZING)
 			<div class="form-group">
 				<div class="custom-control custom-checkbox">

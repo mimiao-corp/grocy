@@ -40,7 +40,7 @@ class StockController extends BaseController
 			'products' => $this->DB->products()->where('active = 1')->where('id IN (SELECT product_id from stock_current WHERE amount_aggregated > 0)')->orderBy('name'),
 			'barcodes' => $this->DB->product_barcodes_comma_separated(),
 			'recipes' => $this->DB->recipes()->where('type', RecipesService::RECIPE_TYPE_NORMAL)->orderBy('name', 'COLLATE NOCASE'),
-			'locations' => $this->DB->locations()->orderBy('name', 'COLLATE NOCASE'),
+			'locations' => SortLocationsHierarchically($this->DB->locations()->orderBy('name', 'COLLATE NOCASE')),
 			'quantityUnits' => $this->DB->quantity_units()->orderBy('name', 'COLLATE NOCASE'),
 			'quantityUnitConversionsResolved' => $this->DB->cache__quantity_unit_conversions_resolved()
 		]);
@@ -52,7 +52,7 @@ class StockController extends BaseController
 			'products' => $this->DB->products()->where('active = 1 AND no_own_stock = 0')->orderBy('name', 'COLLATE NOCASE'),
 			'barcodes' => $this->DB->product_barcodes_comma_separated(),
 			'shoppinglocations' => $this->DB->shopping_locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
-			'locations' => $this->DB->locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
+			'locations' => SortLocationsHierarchically($this->DB->locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE')),
 			'quantityUnits' => $this->DB->quantity_units()->orderBy('name', 'COLLATE NOCASE'),
 			'quantityUnitConversionsResolved' => $this->DB->cache__quantity_unit_conversions_resolved(),
 			'userfields' => UserfieldsService::GetInstance()->GetFields('stock')
@@ -83,7 +83,7 @@ class StockController extends BaseController
 		return $this->RenderPage($response, 'stockjournal', [
 			'stockLog' => $this->DB->uihelper_stock_journal()->where($where)->orderBy('row_created_timestamp', 'DESC'),
 			'products' => $this->DB->products()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
-			'locations' => $this->DB->locations()->orderBy('name', 'COLLATE NOCASE'),
+			'locations' => SortLocationsHierarchically($this->DB->locations()->orderBy('name', 'COLLATE NOCASE')),
 			'users' => $usersService->GetUsersAsDto(),
 			'transactionTypes' => GetClassConstants('\Grocy\Services\StockService', 'TRANSACTION_TYPE_'),
 			'userfieldsStock' => UserfieldsService::GetInstance()->GetFields('stock'),
@@ -96,7 +96,7 @@ class StockController extends BaseController
 		return $this->RenderPage($response, 'locationcontentsheet', [
 			'products' => $this->DB->products()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
 			'quantityunits' => $this->DB->quantity_units()->orderBy('name', 'COLLATE NOCASE'),
-			'locations' => $this->DB->locations()->orderBy('name', 'COLLATE NOCASE'),
+			'locations' => SortLocationsHierarchically($this->DB->locations()->orderBy('name', 'COLLATE NOCASE')),
 			'currentStockLocationContent' => StockService::GetInstance()->GetCurrentStockLocationContent(isset($request->getQueryParams()['include_out_of_stock']))
 		]);
 	}
@@ -107,14 +107,22 @@ class StockController extends BaseController
 		{
 			return $this->RenderPage($response, 'locationform', [
 				'mode' => 'create',
+				'locations' => SortLocationsHierarchically($this->DB->locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE')),
 				'userfields' => UserfieldsService::GetInstance()->GetFields('locations')
 			]);
 		}
 		else
 		{
+			$descendantIds = array_column(
+				iterator_to_array($this->DB->locations_resolved()->where('ancestor_location_id = :1', $args['locationId'])),
+				'location_id'
+			);
+			$excludedIds = array_unique(array_merge($descendantIds, [(int)$args['locationId']]));
+
 			return $this->RenderPage($response, 'locationform', [
 				'location' => $this->DB->locations($args['locationId']),
 				'mode' => 'edit',
+				'locations' => SortLocationsHierarchically($this->DB->locations()->where('active = 1 AND id NOT IN (' . implode(',', $excludedIds) . ')')->orderBy('name', 'COLLATE NOCASE')),
 				'userfields' => UserfieldsService::GetInstance()->GetFields('locations')
 			]);
 		}
@@ -124,11 +132,11 @@ class StockController extends BaseController
 	{
 		if (isset($request->getQueryParams()['include_disabled']))
 		{
-			$locations = $this->DB->locations()->orderBy('name', 'COLLATE NOCASE');
+			$locations = iterator_to_array($this->DB->locations()->orderBy('name', 'COLLATE NOCASE'));
 		}
 		else
 		{
-			$locations = $this->DB->locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE');
+			$locations = iterator_to_array($this->DB->locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'));
 		}
 
 		return $this->RenderPage($response, 'locations', [
@@ -152,7 +160,7 @@ class StockController extends BaseController
 
 		return $this->RenderPage($response, 'stockoverview', [
 			'currentStock' => $this->DB->uihelper_stock_current_overview()->where($where),
-			'locations' => $this->DB->locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
+			'locations' => SortLocationsHierarchically($this->DB->locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE')),
 			'currentStockLocations' => StockService::GetInstance()->GetCurrentStockLocations(),
 			'nextXDays' => $nextXDays,
 			'productGroups' => $this->DB->product_groups()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
@@ -202,7 +210,7 @@ class StockController extends BaseController
 			$quantityunits = $this->DB->quantity_units()->where('active = 1')->orderBy('name', 'COLLATE NOCASE');
 
 			return $this->RenderPage($response, 'productform', [
-				'locations' => $this->DB->locations()->where('active = 1')->orderBy('name'),
+				'locations' => SortLocationsHierarchically($this->DB->locations()->where('active = 1')->orderBy('name')),
 				'barcodes' => $this->DB->product_barcodes()->orderBy('barcode'),
 				'quantityunitsAll' => $quantityunits,
 				'quantityunitsReferenced' => $quantityunits,
@@ -220,7 +228,7 @@ class StockController extends BaseController
 
 			return $this->RenderPage($response, 'productform', [
 				'product' => $product,
-				'locations' => $this->DB->locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
+				'locations' => SortLocationsHierarchically($this->DB->locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE')),
 				'barcodes' => $this->DB->product_barcodes()->orderBy('barcode'),
 				'quantityunitsAll' => $this->DB->quantity_units()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
 				'quantityunitsReferenced' => $this->DB->quantity_units()->where('id IN (SELECT to_qu_id FROM cache__quantity_unit_conversions_resolved WHERE product_id = :1) OR NOT EXISTS(SELECT 1 FROM stock_log WHERE product_id = :1)', $product->id)->orderBy('name', 'COLLATE NOCASE'),
@@ -305,7 +313,7 @@ class StockController extends BaseController
 
 		return $this->RenderPage($response, 'products', [
 			'products' => $products,
-			'locations' => $this->DB->locations()->orderBy('name', 'COLLATE NOCASE'),
+			'locations' => SortLocationsHierarchically($this->DB->locations()->orderBy('name', 'COLLATE NOCASE')),
 			'quantityunits' => $this->DB->quantity_units()->orderBy('name', 'COLLATE NOCASE'),
 			'productGroups' => $this->DB->product_groups()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
 			'shoppingLocations' => $this->DB->shopping_locations()->orderBy('name', 'COLLATE NOCASE'),
@@ -320,7 +328,7 @@ class StockController extends BaseController
 			'products' => $this->DB->products()->where('active = 1 AND no_own_stock = 0')->orderBy('name', 'COLLATE NOCASE'),
 			'barcodes' => $this->DB->product_barcodes_comma_separated(),
 			'shoppinglocations' => $this->DB->shopping_locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
-			'locations' => $this->DB->locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
+			'locations' => SortLocationsHierarchically($this->DB->locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE')),
 			'quantityUnits' => $this->DB->quantity_units()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
 			'quantityUnitConversionsResolved' => $this->DB->cache__quantity_unit_conversions_resolved(),
 			'userfields' => UserfieldsService::GetInstance()->GetFields('stock')
@@ -540,7 +548,7 @@ class StockController extends BaseController
 			'stockEntry' => $this->DB->stock()->where('id', $args['entryId'])->fetch(),
 			'products' => $this->DB->products()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
 			'shoppinglocations' => $this->DB->shopping_locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
-			'locations' => $this->DB->locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
+			'locations' => SortLocationsHierarchically($this->DB->locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE')),
 			'userfields' => UserfieldsService::GetInstance()->GetFields('stock')
 		]);
 	}
@@ -564,7 +572,7 @@ class StockController extends BaseController
 	public function StockSettings(Request $request, Response $response, array $args)
 	{
 		return $this->RenderPage($response, 'stocksettings', [
-			'locations' => $this->DB->locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
+			'locations' => SortLocationsHierarchically($this->DB->locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE')),
 			'quantityunits' => $this->DB->quantity_units()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
 			'productGroups' => $this->DB->product_groups()->where('active = 1')->orderBy('name', 'COLLATE NOCASE')
 		]);
@@ -578,7 +586,7 @@ class StockController extends BaseController
 		return $this->RenderPage($response, 'stockentries', [
 			'products' => $this->DB->products()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
 			'quantityunits' => $this->DB->quantity_units()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
-			'locations' => $this->DB->locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
+			'locations' => SortLocationsHierarchically($this->DB->locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE')),
 			'shoppinglocations' => $this->DB->shopping_locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
 			'stockEntries' => $this->DB->uihelper_stock_entries()->orderBy('product_id'),
 			'currentStockLocations' => StockService::GetInstance()->GetCurrentStockLocations(),
@@ -595,7 +603,7 @@ class StockController extends BaseController
 		return $this->RenderPage($response, 'transfer', [
 			'products' => $this->DB->products()->where('active = 1')->where('no_own_stock = 0 AND id IN (SELECT product_id from stock_current WHERE amount_aggregated > 0)')->orderBy('name', 'COLLATE NOCASE'),
 			'barcodes' => $this->DB->product_barcodes_comma_separated(),
-			'locations' => $this->DB->locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
+			'locations' => SortLocationsHierarchically($this->DB->locations()->where('active = 1')->orderBy('name', 'COLLATE NOCASE')),
 			'quantityUnits' => $this->DB->quantity_units()->where('active = 1')->orderBy('name', 'COLLATE NOCASE'),
 			'quantityUnitConversionsResolved' => $this->DB->cache__quantity_unit_conversions_resolved()
 		]);
